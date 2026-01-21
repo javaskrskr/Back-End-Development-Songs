@@ -51,3 +51,65 @@ def parse_json(data):
 ######################################################################
 # INSERT CODE HERE
 ######################################################################
+
+# Health route
+@app.route("/health")
+def health():
+    return jsonify({"status": "OK"}), 200
+
+# Count route
+@app.route("/count")
+def count():
+    count = db.songs.count_documents({})
+
+    return {"count": count}, 200
+
+# Song route
+@app.route("/song")
+def songs():
+    songs = list(db.songs.find({}))
+    return {"songs": parse_json(songs)}, 200
+
+# Song by id route
+@app.route("/song/<int:id>", methods=["GET"])
+def get_song_by_id(id):
+    song = db.songs.find_one({"id": id})
+    if not song:
+        return jsonify({"message": "song with id not found"}), 404
+    return parse_json(song), 200
+
+# Create song route
+@app.route("/song", methods=["POST"])
+def create_song():
+    song_input = request.json
+    existing_song = db.songs.find_one({"id": song_input["id"]})
+    if existing_song:
+        return jsonify({"Message": f"song with id {song_input['id']} already present"}), 302
+    new_song: InsertOneResult = db.songs.insert_one(song_input)
+    return {"inserted id": parse_json(new_song.inserted_id)}, 201
+    
+# Update song route
+@app.route("/song/<int:id>", methods=["PUT"])
+def update_song(id):
+    song_input = request.json
+    existing_song = db.songs.find_one({"id": id})
+    if existing_song == None:
+        return jsonify({"message": "song not found"}), 404
+    
+    updated_payload = {"$set": song_input}
+
+    updated_song = db.songs.update_one({"id": id}, updated_payload)
+
+    if updated_song.modified_count == 0:
+        return {"message": "song found, but nothing updated"}, 200
+    else:
+        return parse_json(db.songs.find_one({"id": id})), 201
+
+# Delete song route
+@app.route("/song/<int:id>", methods=["DELETE"])
+def delete_song(id):
+    delete_song = db.songs.delete_one({"id": id})
+    if delete_song.deleted_count == 0:
+        return {"message": "song not found"}, 404
+    else:
+        return "", 204
